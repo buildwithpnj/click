@@ -615,3 +615,36 @@ def test_powershell_format_completion_escapes_help():
     # produced by ZshComplete.
     item = CompletionItem("--at")
     assert pc.format_completion(item) == "plain\n--at\n_"
+
+
+def test_completion_usage_error_handled_in_standalone_mode(runner):
+    class PrefixGroup(click.Group):
+        def get_command(self, ctx, cmd_name):
+            matches = [c for c in self.list_commands(ctx) if c.startswith(cmd_name)]
+            if len(matches) == 1:
+                return super().get_command(ctx, matches[0])
+            if len(matches) > 1:
+                ctx.fail(f"Too many matches: {', '.join(sorted(matches))}")
+            return None
+
+    @click.group(cls=PrefixGroup)
+    def cli():
+        pass
+
+    @cli.command()
+    def ip():
+        pass
+
+    @cli.command()
+    def interface():
+        pass
+
+    env = {"_CLI_COMPLETE": "bash_complete", "COMP_WORDS": "cli i ", "COMP_CWORD": "2"}
+    result = runner.invoke(cli, env=env)
+    assert result.exit_code == 2
+    assert result.exception is not None
+    assert isinstance(result.exception, SystemExit)
+    assert "Error: Too many matches: interface, ip" in result.output
+
+    with pytest.raises(click.UsageError, match="Too many matches: interface, ip"):
+        runner.invoke(cli, env=env, standalone_mode=False, catch_exceptions=False)

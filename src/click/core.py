@@ -1565,9 +1565,6 @@ class Command:
         if prog_name is None:
             prog_name = _detect_program_name()
 
-        # Process shell completion requests and exit early.
-        self._main_shell_completion(extra, prog_name, complete_var)
-
         # Every handler below takes the same two steps: propagate when
         # standalone mode is disabled, otherwise collect the message and the
         # exit code, and leave both to the teardown after the ``try``. The
@@ -1579,6 +1576,9 @@ class Command:
 
         try:
             try:
+                # Process shell completion requests and exit early.
+                self._main_shell_completion(extra, prog_name, complete_var)
+
                 with self.make_context(prog_name, args, **extra) as ctx:
                     rv = self.invoke(ctx)
                     if not standalone_mode:
